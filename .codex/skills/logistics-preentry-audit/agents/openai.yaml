@@ -1,0 +1,7 @@
+interface:
+  display_name: "Logistics Pre-entry Audit"
+  short_description: "核对预录单 PDF 与报关明细、报关资料是否一致"
+  default_prompt: "Use $logistics-preentry-audit to audit this uploaded pre-entry PDF against the materials root and return a concise Chinese completion message."
+
+policy:
+  allow_implicit_invocation: true
