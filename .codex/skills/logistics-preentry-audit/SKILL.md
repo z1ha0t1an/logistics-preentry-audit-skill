@@ -5,68 +5,73 @@ description: Audit a logistics pre-entry PDF against the customs-detail Excel an
 
 # Logistics Pre-entry Audit
 
-Audit one pre-entry PDF and return either a structured result or a group-friendly completion message.
+This compatibility copy mirrors the canonical public skill at the repository root:
+
+- `SKILL.md`
+- `agents/openai.yaml`
+
+Keep the repository-root version authoritative for public packaging and external install flows.
+
+Audit one uploaded pre-entry PDF and return either:
+
+- a fixed Chinese chat reply template (`--message-only`)
+- or structured JSON for debugging (`--pretty`)
+
+## Inputs
+
+- One uploaded pre-entry PDF for the current run
+- Reference materials stored under `<project-root>/materials` by default
+
+Reference materials include:
+
+- customs-detail Excel workbooks
+- customs dossier PDFs named like `{IV NO}报关资料&申报要素.pdf`
+
+Do not treat uploaded pre-entry PDFs as part of the materials directory.
+
+## Recommended Command
+
+```bash
+logistics-preentry-audit <uploaded-preentry.pdf> --message-only
+```
+
+Equivalent direct Python invocation:
+
+```bash
+PYTHONPATH=src python3 -m logistics_preentry_audit <uploaded-preentry.pdf> --message-only
+```
+
+## Materials Root
+
+- Default: `<project-root>/materials`
+- Override with `--materials-root <dir>`
+- Or set `LOGISTICS_PREENTRY_MATERIALS_ROOT`
+
+The tool recursively searches that root for:
+
+- the customs-detail Excel
+- the matching customs dossier PDF
 
 ## Workflow
-- Confirm the input is a single uploaded pre-entry PDF. If multiple files are attached, pick the uploaded pre-entry PDF first and only continue when the target file is clear.
-- Extract order numbers from file name and PDF text
-- Resolve `订单号 -> IV NO` from the current Excel template
-- Locate `{IV NO}报关资料&申报要素.pdf`
-- Compare canonical fields and line items
-- Prefer the message template for chat replies; use JSON when debugging, tracing, or explaining a mismatch in detail
 
-## Default usage for chat replies
-Run from the project root:
+1. Confirm the input is a single uploaded pre-entry PDF.
+2. Extract order numbers from the filename and PDF text.
+3. Resolve `订单号 -> IV NO` from the customs-detail Excel.
+4. Locate the matching customs dossier PDF.
+5. Compare core fields and line items.
+6. Return the fixed Chinese result template for chat usage.
 
-```bash
-cd /Users/tzh/Projects/logistics-preentry-audit
-PYTHONPATH=src python3 -m logistics_preentry_audit <preentry-pdf-path> --message-only
-```
+## Response Rules
 
-Use the printed Chinese message directly in the group unless the user explicitly asks for raw JSON or detailed trace output.
+- For chat replies, send the `--message-only` output as-is.
+- Do not rewrite the template into conversational prose.
+- Do not append filler such as “如果你要，我也可以…”.
+- If files cannot be resolved, name the missing artifact explicitly.
+- If the PDF has no text layer, say OCR is currently unsupported.
 
-If the npm wrapper is installed locally, the equivalent command is:
+## Current Scope
 
-```bash
-logistics-preentry-audit <preentry-pdf-path> --message-only
-```
-
-## Materials root
-- Prefer keeping reference materials under one root directory and passing it with `--materials-root`, or set `LOGISTICS_PREENTRY_MATERIALS_ROOT`.
-- The root may contain nested subfolders; the tool will recursively find the customs-detail Excel and the matching customs dossier PDF.
-- Do not treat the uploaded pre-entry PDF as part of the materials root. Pass the uploaded file path directly to the CLI each time.
-- Cross-machine default materials root:
-  `<project-root>/materials`
-- Current machine example:
-  `/Users/tzh/Projects/logistics-preentry-audit/materials`
-
-Example:
-
-```bash
-cd /Users/tzh/Projects/logistics-preentry-audit
-PYTHONPATH=src python3 -m logistics_preentry_audit <uploaded-preentry.pdf> --materials-root /path/to/audit-materials --message-only
-```
-
-## Detailed output
-```bash
-cd /Users/tzh/Projects/logistics-preentry-audit
-PYTHONPATH=src python3 -m logistics_preentry_audit <preentry-pdf-path> --pretty
-```
-
-Optional overrides:
-- `--materials-root <dir>` when reference materials are stored under one shared root directory
-- `--excel <path>` when the customs-detail workbook is not at the default inferred path
-- `--customs-dir <dir>` when the matching customs dossier PDFs are not in the default inferred directory
-
-## Response rules
-- For group-chat replies, use the `--message-only` output as the final reply text.
-- Do not rewrite the message template into conversational prose.
-- Do not append offers like “如果你要，我也可以…” unless the user explicitly asks for a longer explanation.
-- If the audit fails because files cannot be resolved, say exactly which artifact is missing instead of guessing.
-- If the PDF has no text layer, say the current tool cannot audit it and ask for a text-layer PDF or OCR result.
-
-## Notes
-- First version only supports text-layer PDFs
+- Text-layer PDFs only
 - No OCR
 - No batch mode
-- No alternate Excel templates
+- Current line-item comparison covers name, quantity, unit price, and amount

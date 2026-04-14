@@ -5,7 +5,6 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN_DIR="${HOME}/.local/bin"
 CODEX_SKILL_LINK="${HOME}/.codex/skills/logistics-preentry-audit"
 OPENCLAW_SKILL_LINK="${HOME}/.openclaw/skills/logistics-preentry-audit"
-SKILL_DIR="${ROOT_DIR}/.codex/skills/logistics-preentry-audit"
 LAUNCHER_PATH="${BIN_DIR}/logistics-preentry-audit"
 
 command -v node >/dev/null 2>&1 || {
@@ -23,8 +22,8 @@ python3 -m venv "${ROOT_DIR}/.venv"
 "${ROOT_DIR}/.venv/bin/python3" -m pip install --no-build-isolation .
 
 mkdir -p "$BIN_DIR" "${HOME}/.codex/skills" "${HOME}/.openclaw/skills"
-ln -sfn "$SKILL_DIR" "$CODEX_SKILL_LINK"
-ln -sfn "$SKILL_DIR" "$OPENCLAW_SKILL_LINK"
+ln -sfn "$ROOT_DIR" "$CODEX_SKILL_LINK"
+ln -sfn "$ROOT_DIR" "$OPENCLAW_SKILL_LINK"
 
 cat > "$LAUNCHER_PATH" <<EOF
 #!/usr/bin/env bash

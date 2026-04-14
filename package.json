@@ -4,19 +4,22 @@
   "type": "module",
   "description": "NPM wrapper for the logistics pre-entry audit skill. Calls the existing Python audit core and exposes a local CLI plus Codex/OpenClaw bootstrap helpers.",
   "bin": {
-    "logistics-preentry-audit": "bin/logistics-preentry-audit.mjs"
+    "logistics-preentry-audit": "bin/logistics-preentry-audit.mjs",
+    "logistics-preentry-audit-skill": "bin/logistics-preentry-audit.mjs"
   },
   "files": [
+    "SKILL.md",
+    "agents",
     "bin",
     "src",
     "tests",
     "README.md",
     "pyproject.toml",
-    ".codex/skills/logistics-preentry-audit",
-    "scripts/bootstrap-local.sh"
+    "scripts/bootstrap-local.sh",
+    "scripts/bootstrap-windows.ps1"
   ],
   "scripts": {
-    "install:python": "python3 -m pip install .",
+    "bootstrap:local": "sh scripts/bootstrap-local.sh",
     "test": "PYTHONPATH=src python3 -m unittest tests.test_audit",
     "skill:run": "node bin/logistics-preentry-audit.mjs"
   },

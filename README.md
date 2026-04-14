@@ -1,111 +1,189 @@
-# Logistics Pre-entry Audit Skill
+# Logistics Pre-entry Audit
 
-首版实现：对单个物流预录单 PDF 做自动核对。
+Audit an uploaded logistics pre-entry PDF against two long-lived reference sources:
 
-## 核对资料存放位置
-跨机器统一规则：默认核对资料目录固定为**项目根目录下的 `materials/`**。
+- the customs-detail Excel workbook
+- the matching customs dossier PDF (`{IV NO}报关资料&申报要素.pdf`)
 
-也就是：
+The project ships as:
 
-```bash
+- a Python audit core
+- a cross-platform npm CLI wrapper: `logistics-preentry-audit`
+- a standard skill package at the repository root for Codex/OpenClaw-style skill loaders
+
+The result template is intentionally concise and group-chat friendly, with Chinese output designed for operational replies in Feishu and similar tools.
+
+## What It Checks
+
+- `订单号 -> IV NO` resolution from the customs-detail Excel
+- core totals: IV NO, carton count, gross weight, net weight, total quantity, total amount
+- party fields: consignee and shipper / seller
+- line items: product name, quantity, unit price, amount
+
+Current limitations:
+
+- text-layer PDFs only
+- no OCR
+- single pre-entry file per run
+- tailored to the current Excel / dossier patterns in this repo
+
+## Reference Materials Directory
+
+The cross-machine rule is simple:
+
+```text
 <project-root>/materials
 ```
 
-例如你这台机器当前就是：
+That directory stores only the long-lived comparison objects:
+
+- customs-detail Excel files
+- customs dossier PDFs
+
+Do **not** store uploaded pre-entry PDFs there. The pre-entry PDF is the transient input for each run.
+
+The CLI and wrapper both default to `<project-root>/materials` when `--materials-root` is omitted.
+
+## Quick Start
+
+### Install from GitHub with npm
+
+If you do not want to clone the repository manually, install directly from GitHub:
 
 ```bash
-/Users/tzh/Projects/logistics-preentry-audit/materials
+npm install -g github:z1ha0t1an/logistics-preentry-audit-skill
+logistics-preentry-audit install
 ```
 
-后续长期使用时，把报关明细 Excel 和报关资料 PDF 放这里。`sample file/` 只保留为样例，不再视为正式资料目录。
+That command:
 
-建议把核对用的参考资料集中放到一个资料根目录里，然后通过 `--materials-root` 或环境变量 `LOGISTICS_PREENTRY_MATERIALS_ROOT` 指定。
+- installs the CLI package
+- creates a package-local `.venv`
+- installs Python dependencies into that `.venv`
+- links or copies the repository-root skill into `~/.codex/skills/` and `~/.openclaw/skills/`
+- creates a user-level CLI launcher
 
-这个根目录下允许继续保留你自己的子目录结构，工具会递归查找：
-- 报关明细 Excel
-- `{IV NO}报关资料&申报要素.pdf`
+You still need a Python runtime available on the machine because the audit core is implemented in Python, but you no longer need to clone the repository manually just to register the skill.
 
-预录单不放在这里。预录单是每次单独上传的输入文件，执行时直接把上传后的文件路径传给 CLI。
+The installer only fetches `setuptools` / `wheel` when the local `.venv` does not already have them.
 
-项目里已经预留了一个目录：
-```bash
-export LOGISTICS_PREENTRY_MATERIALS_ROOT="/Users/tzh/Projects/logistics-preentry-audit/materials"
-```
+### Clone-based install
 
-之后把报关明细和报关资料 PDF 放到这个目录下面即可，文件不需要强制放在固定一层。
+Use this when you want a local working copy for development or customization.
 
-## 当前能力
-- 提取订单号
-- 解析 Excel `订单号 -> IV NO`
-- 定位对应报关资料 PDF
-- 核对汇总字段：IV NO、总箱数、毛重、净重、总数量、总金额
-- 核对明细字段：品名、数量、单价、金额
-- 输出 JSON 审计结果和差异说明
-
-## NPM wrapper
-这个项目现在提供了一个 npm CLI 包装层，外部命令是：
+### macOS / Linux
 
 ```bash
-logistics-preentry-audit
-```
-
-它内部会调用现有 Python 核心，不会重写业务逻辑。
-如果没有显式传 `--materials-root`，wrapper 会默认使用 `<project-root>/materials`。
-
-本地安装包装层与技能链接：
-
-```bash
-cd /Users/tzh/Projects/logistics-preentry-audit
+git clone https://github.com/z1ha0t1an/logistics-preentry-audit-skill.git
+cd logistics-preentry-audit-skill
 sh scripts/bootstrap-local.sh
 ```
 
-这个安装脚本会同时执行：
+### Windows PowerShell
 
-```bash
-python3 -m venv .venv
-.venv/bin/python3 -m pip install --upgrade pip
-.venv/bin/python3 -m pip install --no-build-isolation .
+```powershell
+git clone https://github.com/z1ha0t1an/logistics-preentry-audit-skill.git
+cd logistics-preentry-audit-skill
+powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap-windows.ps1
 ```
 
-也就是会在项目内创建独立虚拟环境并安装 Python 依赖。
-当前 PDF 文本提取使用纯 Python 的 `pypdf`，不再依赖系统级 `pdftotext`，更适合分发到 Windows。
+Both bootstrap scripts:
 
-之后可以直接运行：
+- create a project-local `.venv`
+- install Python dependencies into that `.venv`
+- install or expose the `logistics-preentry-audit` CLI
+- link the repository root into `~/.codex/skills/` and `~/.openclaw/skills/`
+
+## CLI Usage
+
+### Standard chat-style output
+
+```bash
+logistics-preentry-audit "/path/to/uploaded-preentry.pdf" --message-only
+```
+
+### Structured JSON / debugging output
+
+```bash
+logistics-preentry-audit "/path/to/uploaded-preentry.pdf" --pretty
+```
+
+### Explicit reference-materials directory
 
 ```bash
 logistics-preentry-audit "/path/to/uploaded-preentry.pdf" \
+  --materials-root "/path/to/logistics-preentry-audit/materials" \
   --message-only
 ```
 
-## GitHub 发布说明
-为了避免把业务资料和样例单据一起传上 GitHub，下面这些目录默认不纳入版本控制：
+## Example Output
+
+```text
+【物流预录单核对结果】
+结论：通过
+处理建议：可继续后续流程
+
+核对摘要：
+- 订单号：BAZUS001172517
+- IV NO / 合同号：JYC2026-4-17-27-13
+- 箱数：3
+- 毛重/净重：37.5 / 34.5
+- 总数量/总金额：6 / 111.78
+- 收货人/发货人：一致
+- 商品明细：共1条
+
+商品明细：
+- 明细1（宠物垫）：一致；数量 6，单价 18.63，金额 111.78
+
+差异项：
+- 无
+```
+
+## Skill Packaging
+
+This repository root is the canonical public skill package.
+
+Standard skill-facing files live at:
+
+- [SKILL.md](./SKILL.md)
+- [agents/openai.yaml](./agents/openai.yaml)
+
+The legacy compatibility copy under `.codex/skills/logistics-preentry-audit/` is still present for older local setups, but the repository root is the preferred public install target.
+
+## Repository Layout
+
+```text
+.
+├── SKILL.md
+├── agents/openai.yaml
+├── README.md
+├── package.json
+├── pyproject.toml
+├── bin/
+├── scripts/
+├── src/logistics_preentry_audit/
+└── tests/
+```
+
+## Development
+
+Run tests from the project root:
+
+```bash
+PYTHONPATH=src .venv/bin/python3 -m unittest tests.test_audit
+```
+
+Run the wrapper directly:
+
+```bash
+node bin/logistics-preentry-audit.mjs "/path/to/uploaded-preentry.pdf" --message-only
+```
+
+## Publishing Notes
+
+The repository intentionally excludes local business fixtures from version control:
 
 - `materials/`
 - `sample file/`
 
-这意味着：
-- GitHub 仓库默认只包含代码、skill、包装脚本和文档
-- 别的电脑拉下仓库后，需要自行把核对资料放进 `<project-root>/materials`
-
-## 运行
-```bash
-cd /Users/tzh/Projects/logistics-preentry-audit
-PYTHONPATH=src python3 -m logistics_preentry_audit "sample file/报关资料/预录单/BAZUS001172463上海锦语澄电子商务有限公司+30.pdf" --pretty
-```
-
-也可以只给文件名，再配合资料根目录：
-```bash
-cd /Users/tzh/Projects/logistics-preentry-audit
-PYTHONPATH=src python3 -m logistics_preentry_audit "sample file/报关资料/预录单/BAZUS001172463上海锦语澄电子商务有限公司+30.pdf" --materials-root "sample file/报关资料" --pretty
-```
-
-## 只输出业务消息模版
-```bash
-PYTHONPATH=src python3 -m logistics_preentry_audit "sample file/报关资料/预录单/BAZUS001172463上海锦语澄电子商务有限公司+30.pdf" --message-only
-```
-
-## 限制
-- 只支持可直接抽文本的 PDF
-- 不做 OCR
-- 不支持批量
-- 不支持其他 Excel 模板
+That keeps the public repo reusable while requiring each machine to supply its own reference materials under `<project-root>/materials`.
