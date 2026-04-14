@@ -18,7 +18,9 @@ command -v python3 >/dev/null 2>&1 || {
   exit 1
 }
 
-python3 -m pip install .
+python3 -m venv "${ROOT_DIR}/.venv"
+"${ROOT_DIR}/.venv/bin/python3" -m pip install --upgrade pip
+"${ROOT_DIR}/.venv/bin/python3" -m pip install --no-build-isolation .
 
 mkdir -p "$BIN_DIR" "${HOME}/.codex/skills" "${HOME}/.openclaw/skills"
 ln -sfn "$SKILL_DIR" "$CODEX_SKILL_LINK"
@@ -34,6 +36,8 @@ chmod +x "$LAUNCHER_PATH"
 echo "Local bootstrap complete."
 echo "CLI:"
 echo "  logistics-preentry-audit <uploaded-preentry.pdf> --materials-root \"${ROOT_DIR}/materials\" --message-only"
+echo "Python environment:"
+echo "  ${ROOT_DIR}/.venv"
 echo "Skill links:"
 echo "  Codex: $CODEX_SKILL_LINK"
 echo "  OpenClaw: $OPENCLAW_SKILL_LINK"

@@ -3,5 +3,7 @@ __pycache__/
 .DS_Store
 .venv/
 node_modules/
+build/
+*.egg-info/
 materials/
 sample file/

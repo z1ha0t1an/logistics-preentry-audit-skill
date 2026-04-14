@@ -80,6 +80,8 @@ def _collect_diff_lines(
             status = comparison.get("status")
             status_label = {
                 "ambiguous": "存在歧义，需人工复核",
+                "missing_in_preentry": "报关资料有，预录单未匹配",
+                "missing_in_customs": "预录单有，报关资料未匹配",
                 "unmatched": "未匹配",
                 "mismatch": "不一致",
             }.get(status, str(status))
@@ -211,6 +213,8 @@ def _format_line_item_details(line_item_comparisons: list[dict[str, Any]]) -> li
             "matched_normalized": "一致",
             "matched_by_aggregation": "一致",
             "ambiguous": "存在歧义",
+            "missing_in_preentry": "报关资料有，预录单未匹配",
+            "missing_in_customs": "预录单有，报关资料未匹配",
             "unmatched": "未匹配",
             "mismatch": "不一致",
         }.get(status, str(status))

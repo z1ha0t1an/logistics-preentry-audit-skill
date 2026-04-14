@@ -112,13 +112,13 @@ def _parse_preentry_items(lines: list[str]) -> list[LineItem]:
         end = item_starts[idx + 1]
         block = lines[start:end]
         first = block[0]
-        match = re.match(r"\s*(\d+)\s+\d{10}\s+(.+?)\s+([0-9.]+)千克\s+([0-9.]+)\s+", first)
+        match = re.match(r"\s*(\d+)\s+(\d{10})(.+?)\s+([0-9.]+)\s*千克\s+([0-9.]+)\s+", first)
         if not match:
             continue
-        name = match.group(2).strip()
-        unit_price = normalize_decimal(match.group(4))
+        name = match.group(3).strip()
+        unit_price = normalize_decimal(match.group(5))
         block_text = "\n".join(block)
-        qty_match = re.search(r"([0-9]+)个", block_text)
+        qty_match = re.search(r"([0-9]+)\s*个(?:\s*美元|\s+\S*美元)?", block_text)
         amount_match = re.search(r"(?:-\s*)?([0-9.]+)\s*\(CHN\)", block_text)
         items.append(
             LineItem(

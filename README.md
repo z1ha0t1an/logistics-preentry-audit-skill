@@ -62,11 +62,13 @@ sh scripts/bootstrap-local.sh
 这个安装脚本会同时执行：
 
 ```bash
-python3 -m pip install .
+python3 -m venv .venv
+.venv/bin/python3 -m pip install --upgrade pip
+.venv/bin/python3 -m pip install --no-build-isolation .
 ```
 
-也就是会安装 Python 依赖。
-注意：系统仍然需要可执行的 `pdftotext`，这个不是 pip 依赖。
+也就是会在项目内创建独立虚拟环境并安装 Python 依赖。
+当前 PDF 文本提取使用纯 Python 的 `pypdf`，不再依赖系统级 `pdftotext`，更适合分发到 Windows。
 
 之后可以直接运行：
 

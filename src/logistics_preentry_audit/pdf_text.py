@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
+
+from pypdf import PdfReader
 
 
 class PdfTextError(RuntimeError):
@@ -11,15 +12,20 @@ class PdfTextError(RuntimeError):
 
 def extract_text(path: str | Path) -> str:
     pdf_path = Path(path)
-    result = subprocess.run(
-        ["pdftotext", "-layout", str(pdf_path), "-"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        raise PdfTextError(result.stderr.strip() or f"pdftotext failed for {pdf_path}")
-    text = result.stdout
+    try:
+        reader = PdfReader(str(pdf_path))
+    except Exception as exc:
+        raise PdfTextError(f"Failed to open PDF {pdf_path}: {exc}") from exc
+
+    chunks: list[str] = []
+    for page_index, page in enumerate(reader.pages, start=1):
+        try:
+            page_text = page.extract_text(extraction_mode="layout") or page.extract_text() or ""
+        except Exception as exc:
+            raise PdfTextError(f"Failed to extract text from {pdf_path} page {page_index}: {exc}") from exc
+        chunks.append(page_text)
+
+    text = "\n".join(chunks)
     if not text.strip():
         raise PdfTextError(f"No extractable text layer found in {pdf_path}")
     return text
