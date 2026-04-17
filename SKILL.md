@@ -24,15 +24,19 @@ Do not treat uploaded pre-entry PDFs as part of the materials directory.
 
 ## Recommended Command
 
+Preferred launcher:
+
 ```bash
 logistics-preentry-audit <uploaded-preentry.pdf> --message-only
 ```
 
-Equivalent direct Python invocation:
+Forced project-local Python environment:
 
 ```bash
-PYTHONPATH=src python3 -m logistics_preentry_audit <uploaded-preentry.pdf> --message-only
+PYTHONPATH=src /Users/tzh/Projects/logistics-preentry-audit/.venv/bin/python -m logistics_preentry_audit <uploaded-preentry.pdf> --message-only
 ```
+
+Do not use bare `python3 -m logistics_preentry_audit ...`, because it may resolve to the system interpreter instead of the project `.venv` and trigger missing-dependency errors.
 
 ## Materials Root
 

@@ -1,7 +1,7 @@
 interface:
   display_name: "Logistics Pre-entry Audit"
   short_description: "Audit pre-entry PDFs against customs reference materials"
-  default_prompt: "Use $logistics-preentry-audit to audit this uploaded pre-entry PDF and return the fixed Chinese result template."
+  default_prompt: "Use $logistics-preentry-audit to audit this uploaded pre-entry PDF via the project-local .venv Python environment and return the fixed Chinese result template."
 
 policy:
   allow_implicit_invocation: true
