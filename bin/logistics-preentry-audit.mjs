@@ -138,6 +138,20 @@ function resolveBootstrapPython() {
     return process.env.LOGISTICS_PREENTRY_AUDIT_PYTHON;
   }
 
+  const pinnedCandidates = process.platform === 'win32'
+    ? []
+    : [
+        '/opt/homebrew/opt/python@3.14/bin/python3.14',
+        '/opt/homebrew/bin/python3.14',
+      ];
+
+  for (const candidate of pinnedCandidates) {
+    const probe = spawnSync(candidate, ['--version'], { stdio: 'ignore' });
+    if (!probe.error && probe.status === 0) {
+      return candidate;
+    }
+  }
+
   const candidates = process.platform === 'win32'
     ? ['py', 'python']
     : ['python3', 'python'];
@@ -190,10 +204,17 @@ function ensureAuditRuntime(bootstrapPython) {
     return;
   }
 
-  let installBuildDeps = spawnSync(localVenvPython, ['-m', 'ensurepip', '--upgrade'], {
+  let installBuildDeps = spawnSync(localVenvPython, ['-m', 'pip', '--version'], {
     cwd: projectRoot,
-    stdio: 'inherit',
+    stdio: 'ignore',
   });
+
+  if (installBuildDeps.error || installBuildDeps.status !== 0) {
+    installBuildDeps = spawnSync(localVenvPython, ['-m', 'ensurepip', '--upgrade'], {
+      cwd: projectRoot,
+      stdio: 'inherit',
+    });
+  }
   if (installBuildDeps.error || installBuildDeps.status !== 0) {
     rebuildLocalVenv(bootstrapPython);
     installBuildDeps = spawnSync(localVenvPython, ['-m', 'ensurepip', '--upgrade'], {

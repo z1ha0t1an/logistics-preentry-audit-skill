@@ -202,7 +202,7 @@ or
 /Users/tzh/Projects/logistics-preentry-audit/.venv/bin/python -m logistics_preentry_audit "/path/to/uploaded-preentry.pdf" --message-only
 ```
 
-The launcher now self-heals the project-local `.venv` before running. If `.venv` is missing the audit package or required dependencies such as `pypdf` and `openpyxl`, it repairs the local environment and then runs the audit from that same `.venv`. If the local `pip` inside `.venv` is itself broken, the launcher rebuilds `.venv` and retries automatically.
+The launcher now treats a healthy project-local `.venv` as read-only at runtime. On normal runs it only performs a fast import check, then executes the audit immediately without reinstalling dependencies. If `.venv` is missing the audit package or required dependencies such as `pypdf` and `openpyxl`, it repairs the local environment and then runs the audit from that same `.venv`. If the local `pip` inside `.venv` is itself broken, the launcher rebuilds `.venv` and retries automatically.
 
 Avoid running the audit with bare `python3 -m logistics_preentry_audit ...`, because that may hit the system interpreter instead of the project environment and cause missing-dependency errors.
 
