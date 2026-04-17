@@ -179,6 +179,31 @@ Run the wrapper directly:
 node bin/logistics-preentry-audit.mjs "/path/to/uploaded-preentry.pdf" --message-only
 ```
 
+## Stable local environment
+
+This project is intended to run from the project-local `.venv`, not the system Python.
+
+Recommended one-time setup:
+
+```bash
+cd /Users/tzh/Projects/logistics-preentry-audit
+sh scripts/bootstrap-local.sh
+```
+
+After that, use either of these stable entry points:
+
+```bash
+logistics-preentry-audit "/path/to/uploaded-preentry.pdf" --message-only
+```
+
+or
+
+```bash
+/Users/tzh/Projects/logistics-preentry-audit/.venv/bin/python -m logistics_preentry_audit "/path/to/uploaded-preentry.pdf" --message-only
+```
+
+Avoid running the audit with bare `python3 -m logistics_preentry_audit ...`, because that may hit the system interpreter instead of the project environment and cause missing-dependency errors.
+
 ## Publishing Notes
 
 The repository intentionally excludes local business fixtures from version control:
