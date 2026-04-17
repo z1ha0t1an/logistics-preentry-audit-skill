@@ -17,9 +17,12 @@ command -v python3 >/dev/null 2>&1 || {
   exit 1
 }
 
+rm -rf "${ROOT_DIR}/.venv"
 python3 -m venv "${ROOT_DIR}/.venv"
-"${ROOT_DIR}/.venv/bin/python3" -m pip install --upgrade pip
+"${ROOT_DIR}/.venv/bin/python3" -m ensurepip --upgrade
+"${ROOT_DIR}/.venv/bin/python3" -m pip install --upgrade pip setuptools wheel
 "${ROOT_DIR}/.venv/bin/python3" -m pip install --no-build-isolation .
+"${ROOT_DIR}/.venv/bin/python3" -c 'import setuptools, wheel, openpyxl, pypdf, logistics_preentry_audit'
 
 mkdir -p "$BIN_DIR" "${HOME}/.codex/skills" "${HOME}/.openclaw/skills"
 ln -sfn "$ROOT_DIR" "$CODEX_SKILL_LINK"

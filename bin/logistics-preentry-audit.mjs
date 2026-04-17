@@ -13,7 +13,6 @@ const localVenvPython = process.platform === 'win32'
   ? path.join(projectRoot, '.venv', 'Scripts', 'python.exe')
   : path.join(projectRoot, '.venv', 'bin', 'python3');
 const argv = process.argv.slice(2);
-const pythonCommand = resolveAuditPython();
 
 if (argv[0] === 'install') {
   installSkill();
@@ -36,6 +35,7 @@ function runAudit(cliArgs) {
     env.LOGISTICS_PREENTRY_MATERIALS_ROOT = path.join(projectRoot, 'materials');
   }
 
+  const pythonCommand = resolveAuditPython();
   const result = spawnSync(pythonCommand, args, {
     cwd: projectRoot,
     env,
@@ -127,10 +127,10 @@ function resolveAuditPython() {
   if (process.env.LOGISTICS_PREENTRY_AUDIT_PYTHON) {
     return process.env.LOGISTICS_PREENTRY_AUDIT_PYTHON;
   }
-  if (existsSync(localVenvPython)) {
-    return localVenvPython;
-  }
-  return resolveBootstrapPython();
+
+  const bootstrapPython = resolveBootstrapPython();
+  ensureAuditRuntime(bootstrapPython);
+  return localVenvPython;
 }
 
 function resolveBootstrapPython() {
@@ -156,32 +156,78 @@ function resolveBootstrapPython() {
 function ensureLocalVenv(bootstrapPython) {
   const venvDir = path.join(projectRoot, '.venv');
   if (!existsSync(localVenvPython)) {
-    const createVenvArgs = bootstrapPython === 'py' ? ['-m', 'venv', venvDir] : ['-m', 'venv', venvDir];
-    const createVenv = spawnSync(bootstrapPython, createVenvArgs, {
-      cwd: projectRoot,
-      stdio: 'inherit',
-    });
-    if (createVenv.error || createVenv.status !== 0) {
-      console.error(`Failed to create virtual environment with ${bootstrapPython}.`);
-      process.exit(createVenv.status ?? 1);
-    }
+    createLocalVenv(bootstrapPython, venvDir);
   }
+}
 
-  const hasBuildDeps = spawnSync(
+function createLocalVenv(bootstrapPython, venvDir) {
+  const createVenv = spawnSync(bootstrapPython, ['-m', 'venv', venvDir], {
+    cwd: projectRoot,
+    stdio: 'inherit',
+  });
+  if (createVenv.error || createVenv.status !== 0) {
+    console.error(`Failed to create virtual environment with ${bootstrapPython}.`);
+    process.exit(createVenv.status ?? 1);
+  }
+}
+
+function rebuildLocalVenv(bootstrapPython) {
+  const venvDir = path.join(projectRoot, '.venv');
+  rmSync(venvDir, { recursive: true, force: true });
+  createLocalVenv(bootstrapPython, venvDir);
+}
+
+function ensureAuditRuntime(bootstrapPython) {
+  ensureLocalVenv(bootstrapPython);
+
+  const runtimeCheck = spawnSync(
     localVenvPython,
-    ['-c', 'import setuptools, wheel'],
+    ['-c', 'import setuptools, wheel, openpyxl, pypdf, logistics_preentry_audit'],
     { cwd: projectRoot, stdio: 'ignore' },
   );
 
-  if (hasBuildDeps.error || hasBuildDeps.status !== 0) {
-    const installBuildDeps = spawnSync(localVenvPython, ['-m', 'pip', 'install', 'setuptools', 'wheel'], {
+  if (!runtimeCheck.error && runtimeCheck.status === 0) {
+    return;
+  }
+
+  let installBuildDeps = spawnSync(localVenvPython, ['-m', 'ensurepip', '--upgrade'], {
+    cwd: projectRoot,
+    stdio: 'inherit',
+  });
+  if (installBuildDeps.error || installBuildDeps.status !== 0) {
+    rebuildLocalVenv(bootstrapPython);
+    installBuildDeps = spawnSync(localVenvPython, ['-m', 'ensurepip', '--upgrade'], {
       cwd: projectRoot,
       stdio: 'inherit',
     });
-    if (installBuildDeps.error || installBuildDeps.status !== 0) {
-      console.error('Failed to install setuptools/wheel in the local virtual environment.');
-      process.exit(installBuildDeps.status ?? 1);
+  }
+  if (installBuildDeps.error || installBuildDeps.status !== 0) {
+    console.error('Failed to repair pip in the local virtual environment.');
+    process.exit(installBuildDeps.status ?? 1);
+  }
+
+  installBuildDeps = spawnSync(localVenvPython, ['-m', 'pip', 'install', '--upgrade', 'pip', 'setuptools', 'wheel'], {
+    cwd: projectRoot,
+    stdio: 'inherit',
+  });
+  if (installBuildDeps.error || installBuildDeps.status !== 0) {
+    rebuildLocalVenv(bootstrapPython);
+    const retryBuildDeps = spawnSync(localVenvPython, ['-m', 'ensurepip', '--upgrade'], {
+      cwd: projectRoot,
+      stdio: 'inherit',
+    });
+    if (retryBuildDeps.error || retryBuildDeps.status !== 0) {
+      console.error('Failed to rebuild the local virtual environment.');
+      process.exit(retryBuildDeps.status ?? 1);
     }
+    installBuildDeps = spawnSync(localVenvPython, ['-m', 'pip', 'install', '--upgrade', 'pip', 'setuptools', 'wheel'], {
+      cwd: projectRoot,
+      stdio: 'inherit',
+    });
+  }
+  if (installBuildDeps.error || installBuildDeps.status !== 0) {
+    console.error('Failed to install pip/setuptools/wheel in the local virtual environment.');
+    process.exit(installBuildDeps.status ?? 1);
   }
 
   const installPkg = spawnSync(localVenvPython, ['-m', 'pip', 'install', '--no-build-isolation', '.'], {
@@ -191,5 +237,15 @@ function ensureLocalVenv(bootstrapPython) {
   if (installPkg.error || installPkg.status !== 0) {
     console.error('Failed to install the Python audit core into the local virtual environment.');
     process.exit(installPkg.status ?? 1);
+  }
+
+  const finalCheck = spawnSync(
+    localVenvPython,
+    ['-c', 'import setuptools, wheel, openpyxl, pypdf, logistics_preentry_audit'],
+    { cwd: projectRoot, stdio: 'ignore' },
+  );
+  if (finalCheck.error || finalCheck.status !== 0) {
+    console.error('Local virtual environment is still missing required audit dependencies after repair.');
+    process.exit(finalCheck.status ?? 1);
   }
 }
