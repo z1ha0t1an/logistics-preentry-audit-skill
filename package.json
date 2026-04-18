@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "bootstrap:local": "sh scripts/bootstrap-local.sh",
-    "test": "PYTHONPATH=src python3 -m unittest tests.test_audit",
+    "test": "PYTHONPATH=src .venv/bin/python3 -m unittest tests.test_audit",
     "skill:run": "node bin/logistics-preentry-audit.mjs"
   },
   "keywords": [
