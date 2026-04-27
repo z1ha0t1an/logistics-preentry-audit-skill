@@ -19,6 +19,8 @@ class LineItem:
     unit_price: Optional[str]
     amount: Optional[str]
     raw_source_ref: str
+    gross_weight: Optional[str] = None
+    net_weight: Optional[str] = None
 
 
 @dataclass

@@ -1,21 +1,43 @@
 # Logistics Pre-entry Audit
 
-Audit an uploaded logistics pre-entry PDF against two long-lived reference sources:
+This repository is now a small service-oriented project with two clear entrypoints:
 
-- the customs-detail Excel workbook
-- the matching customs dossier PDF (`{IV NO}报关资料&申报要素.pdf`)
+- a Python audit core for one-off file processing
+- a standalone Feishu listener service for 7x24 group-file intake
 
-The project ships as:
+The Feishu service receives group file messages, stores only long-lived customs dossiers, routes pre-entry PDFs through extractor-specific parsing, runs the audit, and replies with Feishu cards.
 
-- a Python audit core
-- a cross-platform npm CLI wrapper: `logistics-preentry-audit`
-- a standard skill package at the repository root for Codex/OpenClaw-style skill loaders
+## Runtime Modes
 
-The result template is intentionally concise and group-chat friendly, with Chinese output designed for operational replies in Feishu and similar tools.
+### 1. Single-file audit
+
+Use this when you want to debug one pre-entry PDF locally:
+
+```bash
+logistics-preentry-audit "/path/to/uploaded-preentry.pdf" --message-only
+```
+
+### 2. Feishu listener service
+
+Use this for the long-running production workflow:
+
+```bash
+npm run service:feishu
+```
+
+That service:
+
+- listens to one configured Feishu group
+- downloads inbound file messages to `build/inbound/`
+- stores only files whose names contain `报关资料&申报要素`
+- ignores appendix pages and unrelated files
+- routes `BAZUS...pdf` and `JYC...报关 xxC.pdf` through different pre-entry extractors
+- replies with Feishu cards
 
 ## What It Checks
 
-- `订单号 -> IV NO` resolution from the customs-detail Excel
+- `订单号 -> IV NO` resolution when the pre-entry uses BAZUS order-number routing
+- direct `IV NO / 合同号` resolution when the pre-entry uses the BAIYUE naming pattern
 - core totals: IV NO, carton count, gross weight, net weight, total quantity, total amount
 - party fields: consignee and shipper / seller
 - line items: product name, quantity, unit price, amount
@@ -24,8 +46,34 @@ Current limitations:
 
 - text-layer PDFs only
 - no OCR
-- single pre-entry file per run
-- tailored to the current Excel / dossier patterns in this repo
+- tailored to the current BAZUS and BAIYUE pre-entry formats in this repo
+
+## Configuration
+
+The service reads its runtime configuration from `.env` at the repository root.
+
+Start from [.env.example](./.env.example):
+
+```bash
+cp .env.example .env
+```
+
+Required values:
+
+- `FEISHU_APP_ID`
+- `FEISHU_APP_SECRET`
+- `FEISHU_CHAT_IDS`
+
+Common defaults are already provided for:
+
+- `FEISHU_PROCESS_INBOUND=true`
+- `FEISHU_MATCH_TYPE=file`
+- `FEISHU_SAVE_DIR=build/inbound`
+- `FEISHU_MATERIALS_ROOT=materials`
+
+Command-line flags still work, but `.env` is the primary configuration surface.
+
+`FEISHU_CHAT_IDS` is a comma-separated allowlist. The service listens to all listed groups and always replies using the current message's own `chat_id` / `message_id`, so replies do not cross between groups.
 
 ## Reference Materials Directory
 
@@ -40,36 +88,13 @@ That directory stores only the long-lived comparison objects:
 - customs-detail Excel files
 - customs dossier PDFs
 
-Do **not** store uploaded pre-entry PDFs there. The pre-entry PDF is the transient input for each run.
+Do **not** store uploaded pre-entry PDFs there. The service treats pre-entry PDFs as transient inbound files and archives them under `build/archive/preentry/`.
 
 The CLI and wrapper both default to `<project-root>/materials` when `--materials-root` is omitted.
 
 ## Quick Start
 
-### Install from GitHub with npm
-
-If you do not want to clone the repository manually, install directly from GitHub:
-
-```bash
-npm install -g github:z1ha0t1an/logistics-preentry-audit-skill
-logistics-preentry-audit install
-```
-
-That command:
-
-- installs the CLI package
-- creates a package-local `.venv`
-- installs Python dependencies into that `.venv`
-- links or copies the repository-root skill into `~/.codex/skills/` and `~/.openclaw/skills/`
-- creates a user-level CLI launcher
-
-You still need a Python runtime available on the machine because the audit core is implemented in Python, but you no longer need to clone the repository manually just to register the skill.
-
-The installer only fetches `setuptools` / `wheel` when the local `.venv` does not already have them.
-
-### Clone-based install
-
-Use this when you want a local working copy for development or customization.
+Use a local working copy for development, service runtime, or Windows packaging.
 
 ### macOS / Linux
 
@@ -77,6 +102,7 @@ Use this when you want a local working copy for development or customization.
 git clone https://github.com/z1ha0t1an/logistics-preentry-audit-skill.git
 cd logistics-preentry-audit-skill
 sh scripts/bootstrap-local.sh
+npm install
 ```
 
 ### Windows PowerShell
@@ -85,6 +111,7 @@ sh scripts/bootstrap-local.sh
 git clone https://github.com/z1ha0t1an/logistics-preentry-audit-skill.git
 cd logistics-preentry-audit-skill
 powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap-windows.ps1
+npm install
 ```
 
 Both bootstrap scripts:
@@ -92,7 +119,6 @@ Both bootstrap scripts:
 - create a project-local `.venv`
 - install Python dependencies into that `.venv`
 - install or expose the `logistics-preentry-audit` CLI
-- link the repository root into `~/.codex/skills/` and `~/.openclaw/skills/`
 
 ## CLI Usage
 
@@ -139,6 +165,19 @@ logistics-preentry-audit "/path/to/uploaded-preentry.pdf" \
 - 无
 ```
 
+## Extractor Routing
+
+Pre-entry parsing is intentionally split by source format:
+
+- `preentry_bazus_v1`
+  for `BAZUS...pdf` files, using the existing pypdf-based extractor
+- `preentry_baiyue_v1`
+  for `JYC...报关 xxC.pdf` files, using a dedicated `pdftotext`-based extractor
+- `customs_dossier_v1`
+  for files whose names contain `报关资料&申报要素`
+
+This routing is extractor-driven. There is no global text-extraction fallback shared across all pre-entry formats.
+
 ## Skill Packaging
 
 This repository root is the canonical public skill package.
@@ -159,6 +198,7 @@ The legacy compatibility copy under `.codex/skills/logistics-preentry-audit/` is
 ├── README.md
 ├── package.json
 ├── pyproject.toml
+├── .env.example
 ├── bin/
 ├── scripts/
 ├── src/logistics_preentry_audit/
@@ -177,6 +217,12 @@ Run the wrapper directly:
 
 ```bash
 node bin/logistics-preentry-audit.mjs "/path/to/uploaded-preentry.pdf" --message-only
+```
+
+Run the Feishu listener service:
+
+```bash
+npm run service:feishu
 ```
 
 ## Stable local environment
@@ -208,8 +254,9 @@ Avoid running the audit with bare `python3 -m logistics_preentry_audit ...`, bec
 
 ## Publishing Notes
 
-The repository intentionally excludes local business fixtures from version control:
+The repository intentionally excludes local business fixtures and secrets from version control:
 
+- `.env`
 - `materials/`
 - `sample file/`
 

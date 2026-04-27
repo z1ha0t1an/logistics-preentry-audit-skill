@@ -13,15 +13,22 @@
     "bin",
     "src",
     "tests",
+    ".env.example",
     "README.md",
     "pyproject.toml",
+    "scripts/feishu-listen.mjs",
     "scripts/bootstrap-local.sh",
     "scripts/bootstrap-windows.ps1"
   ],
   "scripts": {
     "bootstrap:local": "sh scripts/bootstrap-local.sh",
+    "listen:feishu": "node scripts/feishu-listen.mjs",
+    "service:feishu": "node scripts/feishu-listen.mjs --process-inbound --match-type file",
     "test": "PYTHONPATH=src .venv/bin/python3 -m unittest tests.test_audit",
     "skill:run": "node bin/logistics-preentry-audit.mjs"
+  },
+  "dependencies": {
+    "@larksuiteoapi/node-sdk": "^1.60.0"
   },
   "keywords": [
     "skill",

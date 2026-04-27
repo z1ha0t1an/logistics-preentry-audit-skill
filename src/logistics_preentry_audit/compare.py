@@ -22,10 +22,13 @@ def compare_records(input_file: str, preentry: SourceRecord, excel: SourceRecord
     ]
     line_item_comparisons = compare_line_items(preentry.line_items, customs.line_items)
     field_failures = [comparison for comparison in field_comparisons if comparison.status == "mismatch" and comparison.name in CORE_FIELDS]
+    field_warnings = [comparison for comparison in field_comparisons if comparison.status == "warning" and comparison.name in CORE_FIELDS]
     ambiguous_lines = [comparison for comparison in line_item_comparisons if comparison.status == "ambiguous"]
     mismatch_lines = [comparison for comparison in line_item_comparisons if comparison.status in {"value_mismatch", "missing_in_preentry", "missing_in_customs", "group_mismatch", "unmatchable"}]
     for comparison in field_failures:
         failures.append(Failure(reason_code="core_field_mismatch", human_message=f"Core field mismatch: {comparison.name}", source_evidence=comparison.source_evidence))
+    for comparison in field_warnings:
+        failures.append(Failure(reason_code="core_field_missing", human_message=f"Core field missing or incomplete: {comparison.name}", source_evidence=comparison.source_evidence))
     for comparison in ambiguous_lines:
         failures.append(Failure(reason_code="line_item_row_ambiguity", human_message=f"Ambiguous line-item match for {comparison.name}", source_evidence=comparison.source_evidence))
     for comparison in mismatch_lines:
@@ -85,7 +88,14 @@ def _compare_identity(name: str, values: dict[str, str | None], core: bool) -> C
 
 def _compare_numeric(name: str, values: dict[str, str | None], core: bool) -> ComparisonResult:
     present = {value for value in values.values() if value is not None}
-    status = "match" if len(present) <= 1 else "mismatch"
+    required_sources = [source for source in ("preentry", "customs_pdf") if source in values]
+    missing_required = [source for source in required_sources if values.get(source) is None]
+    if core and (not present or missing_required):
+        status = "warning"
+        reason = "required numeric value missing in one or more primary sources"
+    else:
+        status = "match" if len(present) <= 1 else "mismatch"
+        reason = "all non-empty numeric values are equal after normalization" if status == "match" else "normalized numeric values differ across sources"
     return ComparisonResult(
         name=name,
         status=status,
@@ -93,14 +103,15 @@ def _compare_numeric(name: str, values: dict[str, str | None], core: bool) -> Co
         raw_values=values,
         normalized_values=values,
         comparison_rule="normalized numeric equality",
-        decision_reason="all non-empty numeric values are equal after normalization" if status == "match" else "normalized numeric values differ across sources",
+        decision_reason=reason,
         source_evidence=[Evidence(source=source, detail=f"{name}={value}") for source, value in values.items() if value is not None],
     )
 
 
 
 def _compare_text(name: str, values: dict[str, str | None], core: bool) -> ComparisonResult:
-    normalized = {source: normalize_text(value) for source, value in values.items()}
+    normalizer = normalize_identifier if name in {"consignee", "shipper_or_seller"} else normalize_text
+    normalized = {source: normalizer(value) for source, value in values.items()}
     present = {value for value in normalized.values() if value}
     if not present:
         status = "warning"
@@ -178,12 +189,12 @@ def compare_line_items(preentry_items: list[LineItem], customs_items: list[LineI
 
 def _line_result(name: str, status: str, pre_item: LineItem | None, customs_item: LineItem | None, reason: str) -> ComparisonResult:
     raw_values = {
-        "preentry": None if pre_item is None else {"name": pre_item.raw_name, "quantity": pre_item.quantity, "unit_price": pre_item.unit_price, "amount": pre_item.amount},
-        "customs_pdf": None if customs_item is None else {"name": customs_item.raw_name, "quantity": customs_item.quantity, "unit_price": customs_item.unit_price, "amount": customs_item.amount},
+        "preentry": None if pre_item is None else _line_item_values(pre_item, normalized_name=False),
+        "customs_pdf": None if customs_item is None else _line_item_values(customs_item, normalized_name=False),
     }
     normalized_values = {
-        "preentry": None if pre_item is None else {"name": pre_item.normalized_name, "quantity": pre_item.quantity, "unit_price": pre_item.unit_price, "amount": pre_item.amount},
-        "customs_pdf": None if customs_item is None else {"name": customs_item.normalized_name, "quantity": customs_item.quantity, "unit_price": customs_item.unit_price, "amount": customs_item.amount},
+        "preentry": None if pre_item is None else _line_item_values(pre_item, normalized_name=True),
+        "customs_pdf": None if customs_item is None else _line_item_values(customs_item, normalized_name=True),
     }
     evidence = []
     if pre_item is not None:
@@ -202,6 +213,17 @@ def _line_result(name: str, status: str, pre_item: LineItem | None, customs_item
     )
 
 
+def _line_item_values(item: LineItem, normalized_name: bool) -> dict[str, str | None]:
+    return {
+        "name": item.normalized_name if normalized_name else item.raw_name,
+        "quantity": item.quantity,
+        "unit_price": item.unit_price,
+        "amount": item.amount,
+        "gross_weight": item.gross_weight,
+        "net_weight": item.net_weight,
+    }
+
+
 
 def _ambiguous_result(pre_item: LineItem, candidates: list[LineItem], reason: str) -> ComparisonResult:
     return ComparisonResult(
@@ -209,15 +231,15 @@ def _ambiguous_result(pre_item: LineItem, candidates: list[LineItem], reason: st
         status="ambiguous",
         compared_sources=["preentry", "customs_pdf"],
         raw_values={
-            "preentry": {"name": pre_item.raw_name, "quantity": pre_item.quantity, "unit_price": pre_item.unit_price, "amount": pre_item.amount},
+            "preentry": _line_item_values(pre_item, normalized_name=False),
             "customs_pdf_candidates": [
-                {"name": item.raw_name, "quantity": item.quantity, "unit_price": item.unit_price, "amount": item.amount} for item in candidates
+                _line_item_values(item, normalized_name=False) for item in candidates
             ],
         },
         normalized_values={
-            "preentry": {"name": pre_item.normalized_name, "quantity": pre_item.quantity, "unit_price": pre_item.unit_price, "amount": pre_item.amount},
+            "preentry": _line_item_values(pre_item, normalized_name=True),
             "customs_pdf_candidates": [
-                {"name": item.normalized_name, "quantity": item.quantity, "unit_price": item.unit_price, "amount": item.amount} for item in candidates
+                _line_item_values(item, normalized_name=True) for item in candidates
             ],
         },
         comparison_rule="line-item deterministic matching with explicit ambiguous status",

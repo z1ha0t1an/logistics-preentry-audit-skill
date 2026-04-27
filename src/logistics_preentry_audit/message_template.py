@@ -110,17 +110,35 @@ def _stringify(value: Any) -> str:
     return str(value)
 
 
-def _line_value_text(item: Any) -> str:
+def _line_value_text(item: Any, weight_mode: str = "single") -> str:
     if not isinstance(item, dict):
         return _stringify(item)
     parts = []
     if item.get("quantity") not in (None, ""):
         parts.append(f"数量 {item['quantity']}")
+    parts.extend(_line_weight_parts(item, weight_mode))
     if item.get("unit_price") not in (None, ""):
         parts.append(f"单价 {item['unit_price']}")
     if item.get("amount") not in (None, ""):
         parts.append(f"金额 {item['amount']}")
     return "，".join(parts)
+
+
+def _line_weight_parts(item: dict[str, Any], weight_mode: str) -> list[str]:
+    gross = item.get("gross_weight")
+    net = item.get("net_weight")
+    if weight_mode == "gross_net":
+        parts = []
+        if gross not in (None, ""):
+            parts.append(f"毛重 {gross}")
+        if net not in (None, ""):
+            parts.append(f"净重 {net}")
+        return parts
+    if net not in (None, ""):
+        return [f"重量 {net}"]
+    if gross not in (None, ""):
+        return [f"重量 {gross}"]
+    return []
 
 
 def _advice_text(status: str) -> str:
@@ -223,17 +241,17 @@ def _format_line_item_details(line_item_comparisons: list[dict[str, Any]]) -> li
         preentry = raw_values.get("preentry")
         customs = raw_values.get("customs_pdf")
         baseline = preentry or customs
-        line_text = _line_value_text(baseline)
+        line_text = _line_value_text(baseline, weight_mode="single" if preentry else "gross_net")
         if status in {"matched_exact", "matched_normalized", "matched_by_aggregation"}:
             lines.append(f"- 明细{index}（{name}）：{status_label}{f'；{line_text}' if line_text else ''}")
             continue
 
         lines.append(f"- 明细{index}（{name}）：{status_label}")
         if preentry:
-            lines.append(f"  预录单：{_line_value_text(preentry)}")
+            lines.append(f"  预录单：{_line_value_text(preentry, weight_mode='single')}")
         if customs:
-            lines.append(f"  报关资料：{_line_value_text(customs)}")
+            lines.append(f"  报关资料：{_line_value_text(customs, weight_mode='gross_net')}")
         candidates = raw_values.get("customs_pdf_candidates") or []
         for candidate_index, candidate in enumerate(candidates, start=1):
-            lines.append(f"  报关资料候选{candidate_index}：{_line_value_text(candidate)}")
+            lines.append(f"  报关资料候选{candidate_index}：{_line_value_text(candidate, weight_mode='gross_net')}")
     return lines
